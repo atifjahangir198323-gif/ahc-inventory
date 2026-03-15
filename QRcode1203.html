@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#8b0020">
+    <title>AHC Inventory Enterprise v7.1</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+
+    <style>
+        :root { 
+            --primary: #8b0020; --dark: #0f172a; --bg: #f8fafc; --card-bg: #ffffff;
+            --border: #e2e8f0; --text: #334155; --success: #10b981; --info: #3b82f6;
+        }
+        [data-theme="dark"] {
+            --bg: #0f172a; --card-bg: #1e293b; --border: #334155; --text: #f1f5f9;
+        }
+        body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); margin: 0; color: var(--text); transition: background 0.3s; }
+        body[dir="rtl"] { text-align: right; }
+
+        #login-box { height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); }
+        .login-card { background: white; border-radius: 20px; padding: 40px; width: 90%; max-width: 400px; text-align: center; }
+        .login-input { background: #f1f5f9; border: 2px solid transparent; padding: 14px; border-radius: 12px; margin-bottom: 15px; width: 100%; box-sizing: border-box; }
+
+        .header { background: var(--card-bg); padding: 15px 30px; border-bottom: 2px solid var(--primary); display: flex; justify-content: space-between; align-items: center; }
+        .container { max-width: 1200px; margin: 20px auto; padding: 0 15px; }
+        .card { background: var(--card-bg); border-radius: 12px; padding: 25px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; border: 1px solid var(--border); }
+        .hidden { display: none !important; }
+
+        .tabs { display: flex; gap: 8px; margin-bottom: 20px; background: rgba(0,0,0,0.05); padding: 5px; border-radius: 10px; overflow-x: auto; }
+        .tabs button { padding: 10px 18px; border: none; border-radius: 7px; background: transparent; font-weight: 600; cursor: pointer; color: var(--text); white-space: nowrap; }
+        .tabs button.active { background: var(--card-bg); color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { padding: 20px; border-radius: 12px; background: var(--primary); color: white; }
+        .stat-val { font-size: 24px; font-weight: 800; }
+
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; color: white; font-weight: bold; transition: opacity 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-red { background: var(--primary); }
+        .btn-green { background: var(--success); }
+        .btn-blue { background: var(--info); }
+        .btn-ghost { background: var(--border); color: var(--text); }
+        input, select { padding: 12px; border: 1px solid var(--border); border-radius: 8px; width: 100%; background: var(--card-bg); color: var(--text); margin-bottom: 10px; box-sizing: border-box; }
+
+        #drop-zone { border: 2px dashed var(--border); padding: 30px; text-align: center; border-radius: 12px; cursor: pointer; transition: 0.2s; }
+        #drop-zone.dragover { background: rgba(139, 0, 32, 0.1); border-color: var(--primary); }
+
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 99999; }
+        .toast { padding: 12px 24px; border-radius: 8px; color: white; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); animation: slideIn 0.3s forwards; }
+
+        .modal { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 10000; }
+        .modal-content { background: var(--card-bg); width: 90%; max-width: 800px; max-height: 85vh; overflow-y: auto; padding: 30px; border-radius: 15px; }
+
+        #reader { width: 100%; max-width: 500px; margin: 0 auto; border-radius: 15px; overflow: hidden; }
+        
+        .qr-preview-card { background: white; border: 1px solid var(--border); padding: 15px; border-radius: 8px; text-align: center; color: #334155; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .qr-target { margin-bottom: 10px; background: white; }
+        .qr-target img, .qr-target canvas { display: block; margin: 0 auto; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        body[dir="rtl"] th, body[dir="rtl"] td { text-align: right; }
+
+        .table-qty-input { width: 70px !important; padding: 5px !important; margin: 0 !important; text-align: center; border: 1px solid var(--border); border-radius: 4px; }
+
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @media print { 
+            body * { visibility: hidden; } 
+            #print-area, #print-area * { visibility: visible; } 
+            #print-area { position: absolute; left: 0; top: 0; width: 100%; }
+            .qr-dl-btn { display: none !important; } 
+        }
+    </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div id="login-box">
+    <div class="login-card">
+        <h2 style="color:var(--primary)">AHC ENTERPRISE</h2>
+        <input type="text" id="u-id" class="login-input" placeholder="Username">
+        <input type="password" id="u-pw" class="login-input" placeholder="Password">
+        <button class="btn btn-red" style="width:100%" onclick="Logic.login()">LOGIN</button>
+    </div>
+</div>
+
+<div id="app-box" class="hidden">
+    <header class="header">
+        <div style="font-weight: 800; color: var(--primary);">AHC INVENTORY</div>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <button class="btn btn-ghost" onclick="UI.toggleTheme()">🌓</button>
+            <button class="btn btn-ghost" onclick="UI.toggleLang()"><span id="lang-label">AR</span></button>
+            <button class="btn btn-ghost" onclick="UI.openModal('settings-modal')">⚙️</button>
+            <span id="user-display" style="font-size:12px"></span>
+            <button class="btn btn-red" onclick="Logic.logout()">X</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="tabs">
+            <button id="btn-dash" onclick="UI.tab('dash')" class="active" data-i18n="tab_dash">Dashboard</button>
+            <button id="btn-gen" onclick="UI.tab('gen')" data-i18n="tab_gen">Generator</button>
+            <button id="btn-db" onclick="UI.tab('db')" data-i18n="tab_db">Item Master</button>
+            <button id="btn-scan" onclick="UI.tab('scan')" data-i18n="tab_scan">Scanner</button>
+            <button id="btn-history" onclick="UI.tab('history')" data-i18n="tab_history">History</button>
+            <button id="btn-admin" class="hidden" onclick="UI.tab('admin')" data-i18n="tab_admin">Admin</button>
+        </div>
+
+        <div id="tab-dash">
+            <div class="dash-grid">
+                <div class="stat-card">
+                    <div data-i18n="stat_items">Total Items</div>
+                    <div class="stat-val" id="stat-items">0</div>
+                </div>
+                <div class="stat-card">
+                    <div data-i18n="stat_projects">Projects</div>
+                    <div class="stat-val" id="stat-projects">0</div>
+                </div>
+                <div class="stat-card">
+                    <div data-i18n="stat_forms">Forms Issued</div>
+                    <div class="stat-val" id="stat-forms">0</div>
+                </div>
+            </div>
+            <div class="card">
+                <h3 data-i18n="recent_activity">Recent Activity</h3>
+                <div id="recent-list"></div>
+            </div>
+        </div>
+
+        <div id="tab-gen" class="hidden">
+            <div class="card">
+                <h3 data-i18n="gen_title">QR Creator</h3>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+                    <input type="text" id="in-code" placeholder="Item Code">
+                    <input type="text" id="in-desc" placeholder="Description">
+                    <input type="text" id="in-uom" placeholder="UOM">
+                </div>
+                <button class="btn btn-green" style="width:100%" onclick="Logic.generateSingle()" data-i18n="btn_generate">Generate</button>
+                <div id="drop-zone" style="margin-top:20px;">
+                    <p data-i18n="drop_csv">Drag & Drop CSV here or click to upload</p>
+                    <input type="file" id="csv-file" hidden accept=".csv" onchange="Logic.handleCSV(this.files[0])">
+                    <button class="btn btn-ghost" onclick="Logic.downloadTemplate()" data-i18n="btn_template">Download Template</button>
+                </div>
+            </div>
+            <div id="qr-preview-container" class="hidden">
+                <div class="card">
+                    <h3>QR Preview Area</h3>
+                    <div id="qr-preview-area" class="dash-grid"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-db" class="hidden">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; margin-bottom:15px; gap:10px;">
+                    <input type="text" id="db-search" placeholder="Search Master..." onkeyup="UI.filterDB()">
+                    <button class="btn btn-blue" onclick="Logic.exportExcel()" data-i18n="btn_excel">Export Excel</button>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table id="tbl-db">
+                        <thead>
+                            <tr>
+                                <th data-i18n="th_code">Code</th>
+                                <th data-i18n="th_desc">Desc</th>
+                                <th>UOM</th>
+                                <th data-i18n="th_ops">Ops</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-scan" class="hidden">
+            <div id="scan-init" class="card">
+                <label>Form Type</label>
+                <select id="scan-type">
+                    <option value="Issuance">Issuance (INV-FRM-01)</option>
+                    <option value="Audit">Audit (INV-FRM-18)</option>
+                </select>
+                <label>Project</label>
+                <select id="scan-project"></select>
+                <div style="display:flex; gap:10px; margin-top:10px;">
+                    <label><input type="checkbox" id="mode-continuous"> <span data-i18n="mode_cont">Continuous Scan</span></label>
+                </div>
+                <div style="display:flex; flex-direction: column; gap:10px; margin-top:15px;">
+                    <button class="btn btn-red" style="width:100%" onclick="Logic.startSession()" data-i18n="btn_start_session">START SESSION</button>
+                    <button class="btn btn-ghost" onclick="UI.openRecallModal()">Recall Previous Form</button>
+                </div>
+            </div>
+
+            <div id="scan-active" class="hidden">
+                <div id="session-actions" class="card" style="text-align:center;">
+                   <div style="display:flex; gap:10px; justify-content:center;">
+                        <button class="btn btn-red" style="flex:1" onclick="Logic.startScanner()">Start Camera Scan</button>
+                        <button class="btn btn-blue" style="flex:1" onclick="document.getElementById('gallery-input').click()">Scan From Gallery</button>
+                   </div>
+                   <input type="file" id="gallery-input" hidden accept="image/*" onchange="Logic.scanFromGallery(this.files[0])">
+                </div>
+
+                <div class="card hidden" id="scanner-view-container">
+                    <div id="reader"></div>
+                    <div style="display: flex; justify-content: center; gap: 15px; margin: 10px 0;">
+                        <button class="btn btn-ghost" onclick="Logic.toggleTorch()" id="torch-btn">🔦</button>
+                        <button class="btn btn-blue" onclick="Logic.stopSession()">FINISH CAMERA</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Scanning Table</h3>
+                    <div style="overflow-x:auto;">
+                        <table id="tbl-active-scan">
+                            <thead>
+                                <tr>
+                                    <th data-i18n="th_code">Code</th>
+                                    <th>Description</th>
+                                    <th>UOM</th>
+                                    <th style="width:80px">Qty</th>
+                                    <th>X</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <div style="margin-top:20px; display:flex; gap:10px;">
+                        <button class="btn btn-red" style="flex:2" onclick="Logic.saveForm()">Save Form</button>
+                        <button class="btn btn-ghost" style="flex:1" onclick="Logic.refreshSessionUI()">Refresh Session</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-history" class="hidden">
+            <div class="card">
+                <table id="tbl-history">
+                    <thead><tr><th>ID</th><th>Date</th><th>Type</th><th>Project</th><th style="width:120px">Actions</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="tab-admin" class="hidden">
+            <div class="dash-grid">
+                <div class="card">
+                    <h3 data-i18n="admin_projects">Projects</h3>
+                    <input type="text" id="adm-p-code" placeholder="P001">
+                    <input type="text" id="adm-p-name" placeholder="Project Name">
+                    <button class="btn btn-blue" style="width:100%" onclick="Logic.addProject()">Add Project</button>
+                    <hr style="margin:20px 0; border:0; border-top:1px solid var(--border)">
+                    <table id="adm-tbl-projects">
+                        <thead><tr><th>Code</th><th>Name</th><th>X</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="card">
+                    <h3 data-i18n="admin_users">Users</h3>
+                    <input type="text" id="adm-u-id" placeholder="Username">
+                    <input type="password" id="adm-u-pw" placeholder="Password">
+                    <button class="btn btn-green" style="width:100%" onclick="Logic.addUser()">Create User</button>
+                    <hr style="margin:20px 0; border:0; border-top:1px solid var(--border)">
+                    <table id="adm-tbl-users">
+                        <thead><tr><th>User</th><th>X</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                    <button class="btn btn-blue" style="width:100%; margin-top:15px"
+                        onclick="Logic.downloadUpdatedPage()">
+                      Download Updated Page (.html)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="recall-modal" class="modal hidden">
+    <div class="modal-content">
+        <div style="display:flex; justify-content:space-between;">
+            <h2>Recall Previous Form</h2>
+            <button class="btn btn-ghost" onclick="UI.closeModal('recall-modal')">X</button>
+        </div>
+        <div id="recall-list" style="margin-top:20px;"></div>
+    </div>
+</div>
+
+<div id="ledger-modal" class="modal hidden">
+    <div class="modal-content">
+        <div style="display:flex; justify-content:space-between;">
+            <h2 id="ledger-title">Item Ledger</h2>
+            <button class="btn btn-ghost" onclick="UI.closeModal('ledger-modal')">X</button>
+        </div>
+        <div id="ledger-body"></div>
+    </div>
+</div>
+
+<div id="qty-modal" class="modal hidden">
+    <div class="modal-content" style="max-width:350px; text-align:center; border-radius: 20px; padding: 30px;">
+        <h2 id="qty-item-code" style="color: var(--primary); margin-bottom: 5px;">ITEM001</h2>
+        <p id="qty-item-name" style="color: var(--text); font-weight: 500; margin-bottom: 20px;">Item Description</p>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 15px; margin-bottom: 25px;">
+            <button class="btn btn-ghost" style="font-size: 1.5em; width: 50px; height: 50px; border-radius: 50%;" onclick="document.getElementById('qty-val').stepDown()">-</button>
+            <input type="number" id="qty-val" value="1" min="1" style="font-size:2.2em; text-align:center; width: 100px; border: 2px solid var(--border); border-radius: 12px; margin-bottom: 0;">
+            <button class="btn btn-ghost" style="font-size: 1.5em; width: 50px; height: 50px; border-radius: 50%;" onclick="document.getElementById('qty-val').stepUp()">+</button>
+        </div>
+        <button class="btn btn-green" style="width:100%; height:55px; border-radius: 12px; font-size: 1.1em;" onclick="Logic.confirmQty()">CONFIRM ADD</button>
+    </div>
+</div>
+
+<div id="settings-modal" class="modal hidden">
+    <div class="modal-content">
+        <h2 data-i18n="settings_title">System Settings</h2>
+        <button class="btn btn-red" style="width:100%" onclick="Logic.systemBackup()">Download Full Backup (.html)</button>
+        <button class="btn btn-ghost" style="width:100%; margin-top:10px;" onclick="UI.closeModal('settings-modal')">Close</button>
+    </div>
+</div>
+
+<div id="hidden-qr-engine" class="hidden"></div>
+
+<script>
+const Storage = {
+    dbName: "AHC_Enterprise_DB",
+    storeName: "DataStore",
+    _db: null,
+
+    async init() {
+        return new Promise((resolve) => {
+            const req = indexedDB.open(this.dbName, 1);
+            req.onupgradeneeded = (e) => e.target.result.createObjectStore(this.storeName);
+            req.onsuccess = (e) => { this._db = e.target.result; resolve(); };
+        });
+    },
+
+    async set(key, val) {
+        const compressed = LZString.compress(JSON.stringify(val));
+        const tx = this._db.transaction(this.storeName, "readwrite");
+        tx.objectStore(this.storeName).put(compressed, key);
+    },
+
+    async get(key) {
+        return new Promise((resolve) => {
+            const tx = this._db.transaction(this.storeName, "readonly");
+            const req = tx.objectStore(this.storeName).get(key);
+            req.onsuccess = () => {
+                if (!req.result) return resolve(null);
+                try {
+                    resolve(JSON.parse(LZString.decompress(req.result)));
+                } catch(e) { resolve(null); }
+            };
+        });
+    }
+};
+
+const i18n = {
+    en: {
+        tab_dash: "Dashboard", tab_gen: "Generator", tab_db: "Item Master", tab_scan: "Scanner", tab_history: "History", tab_admin: "Admin",
+        stat_items: "Total Items", stat_projects: "Projects", stat_forms: "Forms Issued", recent_activity: "Recent Activity",
+        gen_title: "QR Creator", btn_generate: "Generate", drop_csv: "Drag & Drop CSV here or click to upload", btn_template: "Download Template",
+        th_code: "Code", th_desc: "Description", th_ops: "Ops", btn_excel: "Export Excel", mode_cont: "Continuous Scan", btn_start_session: "START SESSION"
+    },
+    ar: {
+        tab_dash: "لوحة التحكم", tab_gen: "المولد", tab_db: "قاعدة المواد", tab_scan: "الماسح", tab_history: "السجل", tab_admin: "الإدارة",
+        stat_items: "إجمالي المواد", stat_projects: "المشاريع", stat_forms: "النماذج الصادرة", recent_activity: "النشاط الأخير",
+        gen_title: "إنشاء رمز QR", btn_generate: "إنشاء", drop_csv: "اسحب ملف CSV هنا أو انقر للتحميل", btn_template: "تحميل القالب",
+        th_code: "الكود", th_desc: "الوصف", th_ops: "العمليات", btn_excel: "تصدير Excel", mode_cont: "مسح مستمر", btn_start_session: "بدء الجلسة"
+    }
+};
+
+const Logic = {
+    data: { db: {}, users: {"admin":"admin123"}, projects: [], history: [], counters: { Issuance: 0, Audit: 0 } },
+    session: null,
+    scanner: null,
+    currentLang: 'en',
+    currentUser: null,
+
+    async start() {
+        document.getElementById('login-box').classList.remove('hidden');
+        document.getElementById('app-box').classList.add('hidden');
+        
+        await Storage.init();
+        
+        const storedUsers = await Storage.get('ahc_users');
+        this.data.users = storedUsers || {"admin":"admin123"};
+        
+        if (!storedUsers || !storedUsers.admin) {
+            this.data.users.admin = "admin123";
+            await Storage.set('ahc_users', this.data.users);
+        }
+
+        this.data.db = await Storage.get('ahc_db') || {};
+        this.data.projects = await Storage.get('ahc_projects') || [];
+        this.data.history = await Storage.get('ahc_history') || [];
+        this.data.counters = await Storage.get('ahc_counters') || { Issuance: 0, Audit: 0 };
+        
+        UI.updateStats();
+        UI.initDragDrop();
+        this.applyLang();
+        
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !document.getElementById('login-box').classList.contains('hidden')) { Logic.login(); }
+        });
+    },
+
+    login() {
+        const uInput = document.getElementById('u-id').value.trim().toLowerCase();
+        const pInput = document.getElementById('u-pw').value;
+        
+        if (this.data.users[uInput] && this.data.users[uInput] === pInput) {
+            this.currentUser = uInput;
+            document.getElementById('login-box').classList.add('hidden');
+            document.getElementById('app-box').classList.remove('hidden');
+            document.getElementById('user-display').innerText = uInput;
+            
+            if (uInput === 'admin') {
+                document.getElementById('btn-admin').classList.remove('hidden');
+            } else {
+                document.getElementById('btn-admin').classList.add('hidden');
+            }
+            
+            UI.refreshDB();
+            UI.refreshProjects();
+            UI.refreshAdminLists();
+            UI.refreshHistory();
+            UI.toast("Login Successful", "success");
+        } else {
+            UI.toast("Invalid Credentials", "error");
+        }
+    },
+
+    logout() { location.reload(); },
+
+    async saveData() {
+        await Storage.set('ahc_db', this.data.db);
+        await Storage.set('ahc_users', this.data.users);
+        await Storage.set('ahc_projects', this.data.projects);
+        await Storage.set('ahc_history', this.data.history);
+        await Storage.set('ahc_counters', this.data.counters);
+        UI.updateStats();
+        UI.refreshProjects();
+        UI.refreshAdminLists();
+    },
+
+    generateSingle() {
+        const c = document.getElementById('in-code').value.trim();
+        const d = document.getElementById('in-desc').value.trim();
+        const u = document.getElementById('in-uom').value.trim() || "PCS";
+        if (!c) return UI.toast("Enter Code", "warn");
+        if (!this.data.db[c]) {
+            this.data.db[c] = { d, u, n: "" };
+            this.saveData();
+            UI.refreshDB();
+            UI.toast("Item Created");
+        }
+        document.getElementById('qr-preview-area').innerHTML = '';
+        UI.renderQRPreview(c);
+    },
+
+    handleCSV(file) {
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            const lines = e.target.result.split(/\r?\n/).slice(1);
+            const previewArea = document.getElementById('qr-preview-area');
+            previewArea.innerHTML = '';
+            document.getElementById('qr-preview-container').classList.remove('hidden');
+
+            const bulkItems = [];
+            lines.forEach(l => {
+                const parts = l.split(',');
+                if (parts.length >= 1 && parts[0].trim()) {
+                    const c = parts[0].trim();
+                    const d = parts[1]?.trim() || "";
+                    const u = parts[2]?.trim() || "PCS";
+
+                    bulkItems.push({ c, d, u });
+                    UI.renderQRPreview(c, d, previewArea);
+
+                    if (!this.data.db[c]) {
+                        this.data.db[c] = { d, u, n: "" };
+                    }
+                }
+            });
+
+            if (bulkItems.length > 0) {
+                this.generateBulkDocx(bulkItems);
+            }
+
+            this.saveData();
+            UI.refreshDB();
+            UI.toast("Bulk Import Complete");
+        };
+        reader.readAsText(file);
+    },
+
+    async generateBulkDocx(items) {
+        const { Document, Packer, Paragraph, Table, TableRow, TableCell, WidthType, AlignmentType, ImageRun, TextRun } = docx;
+        
+        const rows = [];
+        for (let i = 0; i < items.length; i += 3) {
+            const chunk = items.slice(i, i + 3);
+            const cells = await Promise.all(chunk.map(async (item) => {
+                const qrDataUrl = await this.getQRDataUrl(item.c);
+                return new TableCell({
+                    width: { size: 33, type: WidthType.PERCENTAGE },
+                    children: [
+                        new Paragraph({
+                            alignment: AlignmentType.CENTER,
+                            children: [
+                                new ImageRun({
+                                    data: qrDataUrl,
+                                    transformation: { width: 120, height: 120 }
+                                }),
+                                new Paragraph({
+                                    alignment: AlignmentType.CENTER,
+                                    children: [new TextRun({ text: item.c, bold: true, size: 20 })]
+                                })
+                            ]
+                        })
+                    ]
+                });
+            }));
+            
+            while (cells.length < 3) {
+                cells.push(new TableCell({ children: [] }));
+            }
+            rows.push(new TableRow({ children: cells }));
+        }
+
+        const doc = new Document({
+            sections: [{
+                children: [
+                    new Paragraph({ children: [new TextRun({ text: "AHC Bulk QR Labels", bold: true, size: 28 })], alignment: AlignmentType.CENTER }),
+                    new Paragraph({ text: "" }),
+                    new Table({
+                        width: { size: 100, type: WidthType.PERCENTAGE },
+                        rows: rows
+                    })
+                ]
+            }]
+        });
+
+        Packer.toBlob(doc).then(blob => saveAs(blob, `AHC_Bulk_QR_Labels.docx`));
+    },
+
+    getQRDataUrl(code) {
+        return new Promise((resolve) => {
+            const temp = document.createElement('div');
+            new QRCode(temp, { text: code, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.H });
+            setTimeout(() => {
+                const canvas = temp.querySelector('canvas');
+                resolve(canvas.toDataURL("image/png"));
+            }, 100);
+        });
+    },
+
+    startSession() {
+        const type = document.getElementById('scan-type').value;
+        const project = document.getElementById('scan-project').value;
+        if (!project) return UI.toast("Select Project", "warn");
+        this.data.counters[type]++;
+        const id = `${type === 'Issuance' ? 'INV-ISS' : 'INV-AUD'}-${String(this.data.counters[type]).padStart(4, '0')}`;
+        this.session = { id, type, project, date: new Date().toLocaleString(), items: [] };
+        document.getElementById('scan-init').classList.add('hidden');
+        document.getElementById('scan-active').classList.remove('hidden');
+        this.saveData();
+    },
+
+    refreshSessionUI() {
+        if (this.scanner) this.stopSession();
+        this.session = null;
+        document.querySelector('#tbl-active-scan tbody').innerHTML = '';
+        document.getElementById('scan-active').classList.add('hidden');
+        document.getElementById('scan-init').classList.remove('hidden');
+        UI.toast("Session Reset");
+    },
+
+    startScanner() {
+        document.getElementById('scanner-view-container').classList.remove('hidden');
+        this.scanner = new Html5Qrcode("reader");
+        this.scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, (text) => {
+            this.handleScanResult(text);
+            if (!document.getElementById('mode-continuous').checked) this.stopSession();
+        }).catch(err => UI.toast("Camera Error", "error"));
+    },
+
+    scanFromGallery(file) {
+        const reader = new Html5Qrcode("hidden-qr-engine");
+        reader.scanFile(file, true).then(text => this.handleScanResult(text)).catch(err => UI.toast("No QR found in image", "error"));
+    },
+
+    stopSession() {
+        if (this.scanner) {
+            this.scanner.stop().then(() => {
+                this.scanner = null;
+                document.getElementById('scanner-view-container').classList.add('hidden');
+            });
+        }
+    },
+
+    handleScanResult(code) {
+        const item = this.data.db[code];
+        if (!item) return UI.toast("Unknown Item", "error");
+        UI.showQtyModal(code, item.d);
+    },
+
+    confirmQty() {
+        const code = document.getElementById('qty-item-code').innerText;
+        const qty = parseFloat(document.getElementById('qty-val').value) || 1;
+        const item = this.data.db[code];
+        const existing = this.session.items.find(i => i.c === code);
+        if (existing) existing.q += qty;
+        else this.session.items.push({ c: code, d: item.d, u: item.u, q: qty });
+        UI.refreshActiveScanTable();
+        UI.closeModal('qty-modal');
+        UI.toast("Item Added");
+    },
+
+    saveForm() {
+        if (this.session.items.length === 0) return UI.toast("No items scanned", "warn");
+        this.data.history.unshift({...this.session});
+        this.downloadDocx(this.session);
+        this.session = null;
+        this.saveData();
+        UI.refreshHistory();
+        document.getElementById('scan-active').classList.add('hidden');
+        document.getElementById('scan-init').classList.remove('hidden');
+        UI.toast("Form Saved & Downloaded");
+    },
+
+    downloadDocx(form) {
+        const { Document, Packer, Paragraph, Table, TableRow, TableCell, WidthType, AlignmentType, TextRun } = docx;
+        const doc = new Document({
+            sections: [{
+                children: [
+                    new Paragraph({ children: [new TextRun({ text: "AHC Issuance Requisition", bold: true, size: 32 })], alignment: AlignmentType.CENTER }),
+                    new Paragraph({ text: `Form ID: ${form.id} | Type: ${form.type} | Project: ${form.project}` }),
+                    new Paragraph({ text: `Date: ${form.date}` }),
+                    new Paragraph({ text: "" }),
+                    new Table({
+                        width: { size: 100, type: WidthType.PERCENTAGE },
+                        rows: [
+                            new TableRow({ children: [new TableCell({ children: [new Paragraph("Code")] }), new TableCell({ children: [new Paragraph("Description")] }), new TableCell({ children: [new Paragraph("UOM")] }), new TableCell({ children: [new Paragraph("Qty")] })] }),
+                            ...form.items.map(i => new TableRow({ children: [new TableCell({ children: [new Paragraph(i.c)] }), new TableCell({ children: [new Paragraph(i.d)] }), new TableCell({ children: [new Paragraph(i.u)] }), new TableCell({ children: [new Paragraph(i.q.toString())] })] }))
+                        ]
+                    })
+                ]
+            }]
+        });
+        Packer.toBlob(doc).then(blob => saveAs(blob, `${form.id}.docx`));
+    },
+
+    downloadExcel(id) {
+        const form = this.data.history.find(h => h.id === id);
+        if (!form) return;
+        const ws_data = [
+            ["Form ID:", form.id, "Type:", form.type],
+            ["Project:", form.project, "Date:", form.date],
+            [],
+            ["Item Code", "Description", "UOM", "Quantity"]
+        ];
+        form.items.forEach(i => ws_data.push([i.c, i.d, i.u, i.q]));
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(ws_data);
+        XLSX.utils.book_append_sheet(wb, ws, "Inventory");
+        XLSX.writeFile(wb, `${form.id}.xlsx`);
+    },
+
+    applyLang() {
+        const t = i18n[this.currentLang];
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (t[key]) el.innerText = t[key];
+        });
+        document.body.dir = this.currentLang === 'ar' ? 'rtl' : 'ltr';
+    },
+
+    addProject() {
+        const c = document.getElementById('adm-p-code').value.trim();
+        const n = document.getElementById('adm-p-name').value.trim();
+        if (c && n) {
+            this.data.projects.push({ c, n });
+            this.saveData();
+            UI.refreshProjects();
+            UI.refreshAdminLists();
+        }
+    },
+
+    addUser() {
+        const u = document.getElementById('adm-u-id').value.trim().toLowerCase();
+        const p = document.getElementById('adm-u-pw').value.trim();
+        if (u && p) {
+            this.data.users[u] = p;
+            this.saveData();
+            UI.refreshAdminLists();
+            UI.toast("User added: " + u, "success");
+        }
+    },
+
+    systemBackup() {
+        const cloned = document.documentElement.cloneNode(true);
+        cloned.querySelector('#app-box').classList.add('hidden');
+        cloned.querySelector('#login-box').classList.remove('hidden');
+        cloned.querySelector('#u-id').value = "";
+        cloned.querySelector('#u-pw').value = "";
+        
+        const blob = new Blob([cloned.outerHTML], { type: 'text/html' });
+        saveAs(blob, `AHC_Inventory_Backup_${new Date().toLocaleDateString()}.html`);
+    }
+};
+
+Logic.downloadUpdatedPage = async function () {
+  const seed = {
+    db: this.data.db,
+    users: this.data.users,
+    projects: this.data.projects,
+    history: this.data.history,
+    counters: this.data.counters
+  };
+
+  const compressed = LZString.compressToBase64(JSON.stringify(seed));
+  const cloned = document.documentElement.cloneNode(true);
+  const app = cloned.querySelector('#app-box');
+  const login = cloned.querySelector('#login-box');
+  if (app) app.classList.add('hidden');
+  if (login) login.classList.remove('hidden');
+  const uid = cloned.querySelector('#u-id');
+  const upw = cloned.querySelector('#u-pw');
+  if (uid) uid.value = '';
+  if (upw) upw.value = '';
+
+  const seedScript = cloned.ownerDocument.createElement('script');
+  seedScript.id = 'ahc-seed';
+  seedScript.type = 'application/json';
+  seedScript.textContent = compressed;
+
+  const bootScript = cloned.ownerDocument.createElement('script');
+  bootScript.textContent = `
+    (function () {
+      const hydrate = async () => {
+        try {
+          const el = document.getElementById('ahc-seed');
+          if (!el) return;
+          const existingUsers = await Storage.get('ahc_users');
+          const existingDB = await Storage.get('ahc_db');
+          if (existingUsers && existingDB) return;
+          const compressed = el.textContent;
+          const jsonStr = LZString.decompressFromBase64(compressed);
+          const seed = JSON.parse(jsonStr || '{}');
+          await Storage.set('ahc_db', seed.db || {});
+          await Storage.set('ahc_users', seed.users || {});
+          await Storage.set('ahc_projects', seed.projects || []);
+          await Storage.set('ahc_history', seed.history || []);
+          await Storage.set('ahc_counters', seed.counters || { Issuance: 0, Audit: 0 });
+        } catch (e) { console.error('Seeding failed:', e); }
+      };
+      const iv = setInterval(() => { if (window.Storage && Storage._db) { clearInterval(iv); hydrate(); } }, 100);
+    })();
+  `;
+
+  const body = cloned.querySelector('body') || cloned;
+  body.appendChild(seedScript);
+  body.appendChild(bootScript);
+
+  const html = '<!DOCTYPE html>' + cloned.outerHTML;
+  const blob = new Blob([html], { type: 'text/html' });
+  const fname = 'AHC_Inventory_Updated_' + new Date().toLocaleDateString() + '.html';
+  saveAs(blob, fname);
+};
+
+const UI = {
+    tab(name) {
+        document.querySelectorAll('.container > div[id^="tab-"]').forEach(d => d.classList.add('hidden'));
+        document.getElementById(`tab-${name}`).classList.remove('hidden');
+        document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+        document.getElementById(`btn-${name}`).classList.add('active');
+    },
+
+    openModal(id) { document.getElementById(id).classList.remove('hidden'); },
+    closeModal(id) { document.getElementById(id).classList.add('hidden'); },
+
+    openRecallModal() {
+        const list = document.getElementById('recall-list');
+        list.innerHTML = '';
+        if (Logic.data.history.length === 0) {
+            list.innerHTML = '<p>No history available.</p>';
+        } else {
+            Logic.data.history.forEach((h, idx) => {
+                list.innerHTML += `<div class="card" style="display:flex; justify-content:space-between; align-items:center; padding:15px; margin-bottom:10px;">
+                    <div><b>${h.id}</b><br><small>${h.date} - ${h.project}</small></div>
+                    <button class="btn btn-blue" onclick="UI.recallForm(${idx})">Recall</button>
+                </div>`;
+            });
+        }
+        this.openModal('recall-modal');
+    },
+
+    recallForm(idx) {
+        const form = Logic.data.history[idx];
+        Logic.session = JSON.parse(JSON.stringify(form));
+        document.getElementById('scan-init').classList.add('hidden');
+        document.getElementById('scan-active').classList.remove('hidden');
+        UI.refreshActiveScanTable();
+        this.closeModal('recall-modal');
+        UI.toast("Form Recalled");
+    },
+
+    toast(msg, type = 'info') {
+        const t = document.createElement('div');
+        t.className = `toast btn-${type === 'success' ? 'green' : type === 'error' ? 'red' : 'blue'}`;
+        t.innerText = msg;
+        document.getElementById('toast-container').appendChild(t);
+        setTimeout(() => t.remove(), 3000);
+    },
+
+    refreshDB() {
+        const tbody = document.querySelector('#tbl-db tbody');
+        tbody.innerHTML = '';
+        const isAdmin = Logic.currentUser === 'admin';
+        Object.keys(Logic.data.db).forEach(c => {
+            const item = Logic.data.db[c];
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${c}</td><td>${item.d}</td><td>${item.u}</td>
+                <td>
+                    <button class="btn btn-ghost" onclick="UI.downloadQRDirect('${c}')">QR</button>
+                    ${isAdmin ? `<button class="btn btn-ghost" style="color:red" onclick="UI.deleteItem('${c}')">🗑️</button>` : ''}
+                </td>`;
+            tbody.appendChild(tr);
+        });
+    },
+
+    deleteItem(code) {
+        if (Logic.currentUser !== 'admin') return;
+        if (confirm(`Delete ${code}?`)) {
+            delete Logic.data.db[code];
+            Logic.saveData();
+            UI.refreshDB();
+            UI.toast("Item Deleted");
+        }
+    },
+
+    downloadQRDirect(code) {
+        const tempDiv = document.createElement('div');
+        tempDiv.style.position = 'fixed';
+        tempDiv.style.top = '-1000px';
+        tempDiv.className = 'qr-preview-card';
+        tempDiv.innerHTML = `<div class="qr-target"></div><div style="font-weight:bold; margin-top:5px;">${code}</div>`;
+        document.body.appendChild(tempDiv);
+        new QRCode(tempDiv.querySelector('.qr-target'), { text: code, width: 256, height: 256 });
+        setTimeout(() => {
+            html2canvas(tempDiv).then(canvas => {
+                canvas.toBlob(blob => {
+                    saveAs(blob, `QR_${code}.jpg`);
+                    document.body.removeChild(tempDiv);
+                });
+            });
+        }, 300);
+    },
+
+    refreshProjects() {
+        const sel = document.getElementById('scan-project');
+        sel.innerHTML = '<option value="">-- Select Project --</option>';
+        Logic.data.projects.forEach(p => {
+            sel.innerHTML += `<option value="${p.n}">${p.c} - ${p.n}</option>`;
+        });
+    },
+
+    refreshActiveScanTable() {
+        const tbody = document.querySelector('#tbl-active-scan tbody');
+        tbody.innerHTML = '';
+        Logic.session.items.forEach((i, idx) => {
+            tbody.innerHTML += `<tr><td>${i.c}</td><td>${i.d}</td><td>${i.u}</td>
+                <td><input type="number" class="table-qty-input" value="${i.q}" onchange="Logic.session.items[${idx}].q = parseFloat(this.value)"></td>
+                <td><button onclick="Logic.session.items.splice(${idx},1); UI.refreshActiveScanTable()">❌</button></td></tr>`;
+        });
+    },
+
+    refreshHistory() {
+        const tbody = document.querySelector('#tbl-history tbody');
+        tbody.innerHTML = '';
+        Logic.data.history.forEach((h, idx) => {
+            tbody.innerHTML += `<tr>
+                <td>${h.id}</td><td>${h.date}</td><td>${h.type}</td><td>${h.project}</td>
+                <td>
+                    <button class="btn btn-blue" style="padding:5px 8px" onclick="Logic.downloadDocx(Logic.data.history[${idx}])">W</button>
+                    <button class="btn btn-green" style="padding:5px 8px" onclick="Logic.downloadExcel('${h.id}')">E</button>
+                    <button class="btn btn-red" style="padding:5px 8px" onclick="Logic.data.history.splice(${idx},1); Logic.saveData(); UI.refreshHistory()">🗑️</button>
+                </td>
+            </tr>`;
+        });
+    },
+
+    refreshAdminLists() {
+        const pt = document.querySelector('#adm-tbl-projects tbody');
+        pt.innerHTML = '';
+        Logic.data.projects.forEach((p, idx) => {
+            pt.innerHTML += `<tr><td>${p.c}</td><td>${p.n}</td><td><button onclick="Logic.data.projects.splice(${idx},1); Logic.saveData()">X</button></td></tr>`;
+        });
+        const ut = document.querySelector('#adm-tbl-users tbody');
+        ut.innerHTML = '';
+        Object.keys(Logic.data.users).forEach(u => {
+            ut.innerHTML += `<tr><td>${u}</td><td><button onclick="delete Logic.data.users['${u}']; Logic.saveData()">X</button></td></tr>`;
+        });
+    },
+
+    updateStats() {
+        document.getElementById('stat-items').innerText = Object.keys(Logic.data.db).length;
+        document.getElementById('stat-projects').innerText = Logic.data.projects.length;
+        document.getElementById('stat-forms').innerText = Logic.data.history.length;
+        const list = Logic.data.history.slice(0, 5).map(h => `<div>${h.id} - ${h.type} (${h.date})</div>`).join('');
+        document.getElementById('recent-list').innerHTML = list || "No recent activity";
+    },
+
+    showQtyModal(code, desc) {
+        document.getElementById('qty-item-code').innerText = code;
+        document.getElementById('qty-item-name').innerText = desc;
+        document.getElementById('qty-val').value = 1;
+        this.openModal('qty-modal');
+    },
+
+    renderQRPreview(code, desc, targetArea) {
+        const area = targetArea || document.getElementById('qr-preview-area');
+        const d = desc || (Logic.data.db[code] ? Logic.data.db[code].d : "");
+        const div = document.createElement('div');
+        div.className = 'qr-preview-card';
+        div.innerHTML = `<div class="qr-target"></div>
+                         <div style="font-weight:bold">${code}</div>
+                         <div style="font-size:10px">${d}</div>
+                         <button class="btn btn-blue qr-dl-btn" style="padding:4px 8px; font-size:10px; margin-top:5px" onclick="UI.downloadQRDirect('${code}')">JPG</button>`;
+        area.prepend(div);
+        new QRCode(div.querySelector('.qr-target'), { text: code, width: 128, height: 128 });
+    },
+
+    initDragDrop() {
+        const dz = document.getElementById('drop-zone');
+        dz.onclick = () => document.getElementById('csv-file').click();
+        dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('dragover'); };
+        dz.ondragleave = () => dz.classList.remove('dragover');
+        dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('dragover'); Logic.handleCSV(e.dataTransfer.files[0]); };
+    },
+
+    toggleTheme() {
+        const cur = document.body.getAttribute('data-theme');
+        document.body.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+    },
+
+    toggleLang() {
+        Logic.currentLang = Logic.currentLang === 'en' ? 'ar' : 'en';
+        Logic.applyLang();
+        document.getElementById('lang-label').innerText = Logic.currentLang === 'ar' ? 'EN' : 'AR';
+    }
+};
+
+Logic.start();
+</script>
+</body>
+</html>
